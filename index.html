@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StarNet — Starlink Data Bundles</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #03060f; --surface: #080d1c; --surface2: #0d1428;
+      --accent: #00c6ff; --accent2: #0072ff; --gold: #f5c842;
+      --text: #e8f0ff; --muted: #8899bb;
+      --border: rgba(0,198,255,0.12); --glow: rgba(0,198,255,0.18);
+    }
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; overflow-x: hidden; }
+    #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.1rem 2.5rem; gap: 1rem;
+      background: rgba(3,6,15,0.85); backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.45rem; letter-spacing: -0.03em; color: var(--text); display: flex; align-items: center; gap: .5rem; }
+    .logo span { color: var(--accent); }
+    .logo svg { width: 28px; height: 28px; }
+    nav ul { list-style: none; display: flex; gap: 2rem; }
+    nav a { color: var(--muted); text-decoration: none; font-size: .9rem; transition: color .2s; }
+    nav a:hover { color: var(--accent); }
+    .nav-right { display: flex; align-items: center; gap: .8rem; }
+    .nav-cta { background: linear-gradient(135deg, var(--accent2), var(--accent)); color: #fff; border: none; padding: .55rem 1.4rem; border-radius: 50px; font-family: 'DM Sans', sans-serif; font-size: .9rem; font-weight: 500; cursor: pointer; transition: opacity .2s, transform .2s; white-space: nowrap; }
+    .nav-cta:hover { opacity: .88; transform: translateY(-1px); }
+
+    .currency-wrap { position: relative; }
+    .currency-btn {
+      display: flex; align-items: center; gap: .38rem;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: .42rem .9rem; border-radius: 50px;
+      font-family: 'DM Sans', sans-serif; font-size: .85rem; cursor: pointer;
+      transition: border-color .2s, background .2s; white-space: nowrap;
+    }
+    .currency-btn:hover { border-color: rgba(0,198,255,0.4); background: var(--surface2); }
+    .currency-btn .c-arrow { font-size: .6rem; color: var(--muted); transition: transform .2s; margin-left: 2px; }
+    .currency-btn.open .c-arrow { transform: rotate(180deg); }
+    .currency-dropdown {
+      position: absolute; top: calc(100% + 8px); right: 0;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 16px; width: 235px; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      opacity: 0; pointer-events: none; transform: translateY(-8px);
+      transition: opacity .2s, transform .22s; z-index: 300;
+      max-height: 360px; overflow-y: auto;
+    }
+    .currency-dropdown::-webkit-scrollbar { width: 4px; }
+    .currency-dropdown::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    .currency-dropdown.open { opacity: 1; pointer-events: all; transform: translateY(0); }
+    .cd-header { padding: .55rem 1rem; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface2); }
+    .cd-option {
+      display: flex; align-items: center; gap: .65rem; padding: .6rem 1rem;
+      cursor: pointer; transition: background .12s; font-size: .87rem;
+    }
+    .cd-option:hover { background: rgba(0,198,255,0.06); }
+    .cd-option.active { color: var(--accent); }
+    .cd-flag { font-size: 1.05rem; flex-shrink: 0; }
+    .cd-code { font-weight: 600; min-width: 38px; font-size: .85rem; }
+    .cd-name { color: var(--muted); font-size: .78rem; flex: 1; }
+    .cd-check { color: var(--accent); font-size: .85rem; margin-left: auto; }
+
+    .geo-toast {
+      position: fixed; bottom: 1.6rem; left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: var(--surface2); border: 1px solid rgba(0,198,255,0.25);
+      border-radius: 14px; padding: .72rem 1.3rem;
+      display: flex; align-items: center; gap: .65rem; font-size: .85rem;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.55); z-index: 999;
+      transition: transform .45s cubic-bezier(.34,1.56,.64,1), opacity .4s;
+      opacity: 0; white-space: nowrap;
+    }
+    .geo-toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .geo-toast .gt-flag { font-size: 1.25rem; }
+    .geo-toast strong { color: var(--accent); }
+
+    /* Live Purchase Feed */
+    .live-feed {
+      position: fixed; bottom: 5rem; left: 1rem; z-index: 998;
+      display: flex; flex-direction: column; gap: .5rem;
+      pointer-events: none;
+    }
+    .live-notification {
+      background: rgba(8,13,28,0.95); border: 1px solid rgba(0,198,255,0.3);
+      border-radius: 10px; padding: .6rem .9rem;
+      display: flex; align-items: center; gap: .6rem;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+      animation: slideInRight .5s ease, fadeOut .5s 4.5s ease forwards;
+      max-width: 280px; pointer-events: auto;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(-120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes fadeOut {
+      from { opacity: 1; transform: translateX(0); }
+      to { opacity: 0; transform: translateX(-30px); }
+    }
+    .live-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0;
+    }
+    .live-info { flex: 1; min-width: 0; }
+    .live-name { font-size: .72rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .live-action { font-size: .62rem; color: var(--muted); display: flex; align-items: center; gap: .3rem; }
+    .live-plan { font-size: .62rem; color: var(--accent); font-weight: 600; }
+    .live-time { font-size: .58rem; color: var(--muted); opacity: .7; }
+    .live-check { color: #22c55e; font-size: .85rem; }
+
+    .hero { position: relative; z-index: 1; text-align: center; padding: 7rem 1.5rem 5rem; }
+    .hero-badge { display: inline-flex; align-items: center; gap: .45rem; background: rgba(0,198,255,0.08); border: 1px solid rgba(0,198,255,0.22); border-radius: 50px; padding: .35rem 1rem; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.6rem; animation: fadeUp .8s ease both; }
+    .hero-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: blink 1.6s ease infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.25} }
+    h1 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1.06; letter-spacing: -.04em; animation: fadeUp .9s .1s ease both; }
+    h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero-sub { max-width: 560px; margin: 1.4rem auto 0; color: var(--muted); font-size: 1.08rem; line-height: 1.7; animation: fadeUp 1s .2s ease both; }
+    .hero-actions { margin-top: 2.4rem; display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; animation: fadeUp 1s .3s ease both; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent2), var(--accent)); color: #fff; border: none; padding: .8rem 2rem; border-radius: 50px; font-size: 1rem; font-weight: 500; cursor: pointer; transition: transform .2s, box-shadow .2s; box-shadow: 0 0 28px rgba(0,198,255,0.25); }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(0,198,255,0.4); }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); padding: .8rem 2rem; border-radius: 50px; font-size: 1rem; cursor: pointer; transition: border-color .2s, color .2s; }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Live Counter */
+    .live-counter {
+      position: relative; z-index: 1; text-align: center; margin-bottom: 2rem;
+      animation: fadeUp 1s .35s ease both;
+    }
+    .counter-pill {
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.25);
+      border-radius: 50px; padding: .4rem 1.1rem;
+    }
+    .counter-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; animation: pulse 1.5s ease infinite; }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.6); } 50% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } }
+    .counter-text { font-size: .78rem; color: var(--muted); }
+    .counter-num { font-family: 'Syne', sans-serif; font-weight: 800; color: #22c55e; font-size: 1rem; }
+
+    .stats-bar { position: relative; z-index: 1; display: flex; justify-content: center; flex-wrap: wrap; max-width: 780px; margin: 0 auto 5rem; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--surface); animation: fadeUp 1s .4s ease both; }
+    .stat { flex: 1; min-width: 150px; padding: 1.3rem 1.5rem; text-align: center; border-right: 1px solid var(--border); }
+    .stat:last-child { border-right: none; }
+    .stat-num { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.7rem; color: var(--accent); }
+    .stat-label { font-size: .78rem; color: var(--muted); margin-top: .2rem; letter-spacing: .05em; }
+
+    .section-header { text-align: center; margin-bottom: 3.5rem; position: relative; z-index: 1; }
+    .section-tag { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: .7rem; }
+    .section-header h2 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: clamp(1.8rem, 3.5vw, 2.8rem); letter-spacing: -.03em; }
+    .section-header p { color: var(--muted); margin-top: .6rem; font-size: 1rem; }
+
+    .rate-pill {
+      display: inline-flex; align-items: center; gap: .45rem;
+      background: rgba(0,198,255,0.06); border: 1px solid rgba(0,198,255,0.15);
+      border-radius: 50px; padding: .3rem .9rem; font-size: .77rem; color: var(--muted);
+      margin-top: .9rem;
+    }
+    .rate-dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; animation: blink 2s infinite; }
+    .rate-pill strong { color: var(--accent); font-weight: 500; }
+
+    .plans { position: relative; z-index: 1; padding: 0 1.5rem 6rem; max-width: 1220px; margin: 0 auto; }
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 1.4rem; }
+    .card { position: relative; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); padding: 2rem 1.6rem 1.8rem; display: flex; flex-direction: column; gap: 1.1rem; transition: transform .3s, box-shadow .3s, border-color .3s; overflow: hidden; }
+    .card::before { content: ''; position: absolute; top: -60px; left: -60px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, var(--accent-glow, rgba(0,198,255,0.1)), transparent 70%); pointer-events: none; }
+    .card:hover { transform: translateY(-6px); box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 30px var(--glow); border-color: rgba(0,198,255,0.32); }
+    .card.popular { border-color: var(--accent); background: linear-gradient(160deg,#081828,var(--surface2)); box-shadow: 0 0 40px rgba(0,198,255,0.18); }
+    .popular-badge { position: absolute; top: 1rem; right: 1rem; background: linear-gradient(135deg,var(--accent2),var(--accent)); color: #fff; font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: .28rem .75rem; border-radius: 50px; z-index: 2; }
+    .sale-badge { position: absolute; top: 1rem; left: 1rem; background: #22c55e; color: #000; font-size: .68rem; font-weight: 700; padding: .28rem .75rem; border-radius: 50px; letter-spacing: .06em; text-transform: uppercase; z-index: 2; }
+    .best-value-badge { position: absolute; top: 1rem; right: 1rem; background: linear-gradient(135deg,#c47f00,var(--gold)); color: #000; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: .28rem .75rem; border-radius: 50px; z-index: 2; }
+    
+    /* Recent buyer badge */
+    .recent-buyer {
+      display: inline-flex; align-items: center; gap: .25rem;
+      background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2);
+      border-radius: 20px; padding: .15rem .5rem; margin-top: .3rem;
+      font-size: .6rem; color: #22c55e; font-weight: 500;
+      animation: fadeUp .5s ease;
+    }
+    
+    .plan-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background: rgba(0,198,255,0.07); border: 1px solid rgba(0,198,255,0.14); }
+    .plan-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; }
+    .plan-data { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2.6rem; line-height: 1; color: var(--accent); letter-spacing: -.04em; }
+    .plan-data span { font-size: 1rem; color: var(--muted); font-weight: 400; }
+    .plan-validity { font-size: .82rem; color: var(--muted); }
+    hr.divider { border: none; border-top: 1px solid var(--border); }
+    .plan-price { display: flex; align-items: flex-end; gap: .28rem; }
+    .price-sym { font-size: .9rem; color: var(--muted); margin-bottom: .22rem; }
+    .price-val { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2rem; line-height: 1; }
+    .price-per { font-size: .82rem; color: var(--muted); margin-bottom: .15rem; }
+    .price-note { font-size: .72rem; color: var(--muted); opacity: .7; min-height: 1em; }
+
+    @keyframes flipIn { from{opacity:0;transform:translateY(-7px)} to{opacity:1;transform:translateY(0)} }
+    .price-val.flip { animation: flipIn .28s ease both; }
+
+    .features { list-style: none; display: flex; flex-direction: column; gap: .55rem; flex: 1; }
+    .features li { display: flex; align-items: center; gap: .6rem; font-size: .88rem; color: var(--muted); }
+    .chk { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; background: rgba(0,198,255,0.12); display: flex; align-items: center; justify-content: center; }
+    .chk svg { width: 10px; height: 10px; stroke: var(--accent); stroke-width: 2.5; fill: none; }
+    .dim { opacity: .38; }
+    .dim .chk { background: rgba(255,255,255,0.04); }
+    .dim .chk svg { stroke: var(--muted); }
+
+    .card-btn { width: 100%; padding: .8rem; border-radius: 12px; font-size: .92rem; font-weight: 500; cursor: pointer; transition: transform .2s, opacity .2s; font-family: 'DM Sans', sans-serif; }
+    .card-btn:hover { transform: translateY(-1px); opacity: .88; }
+    .btn-prim { background: linear-gradient(135deg,var(--accent2),var(--accent)); color:#fff; border:none; }
+    .btn-out { background:transparent; color:var(--text); border:1px solid rgba(255,255,255,0.13); }
+    .btn-out:hover { border-color:var(--accent); color:var(--accent); }
+    .btn-gold { background:linear-gradient(135deg,#c47f00,var(--gold)); color:#000; border:none; font-weight:600; }
+    .btn-purple { background:linear-gradient(135deg,#7c3aed,#c084fc); color:#fff; border:none; }
+    .btn-kora { background:linear-gradient(135deg,#22c55e,#16a34a); color:#fff; border:none; font-weight:600; }
+
+    .speed-wrap { margin-top: .15rem; }
+    .speed-lbl { font-size: .76rem; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: .35rem; }
+    .speed-bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,0.07); overflow: hidden; }
+    .speed-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg,var(--accent2),var(--accent)); }
+
+    .how { position: relative; z-index: 1; padding: 4rem 1.5rem 6rem; }
+    .steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem; max-width: 980px; margin: 0 auto; }
+    .step { flex: 1; min-width: 200px; max-width: 240px; text-align: center; padding: 2rem 1.5rem; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); }
+    .step-num { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg,var(--accent2),var(--accent)); font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; }
+    .step h3 { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; margin-bottom: .5rem; }
+    .step p { font-size: .85rem; color: var(--muted); line-height: 1.6; }
+
+    footer { position: relative; z-index: 1; border-top: 1px solid var(--border); padding: 2.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; color: var(--muted); font-size: .85rem; }
+    footer .logo { font-size: 1.1rem; }
+    footer nav ul { gap: 1.5rem; }
+
+    .modal-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.78); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 1rem; opacity: 0; pointer-events: none; transition: opacity .25s; }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal { background: var(--surface2); border: 1px solid var(--border); border-radius: 24px; padding: 2.5rem; width: 100%; max-width: 440px; transform: translateY(20px); transition: transform .25s; }
+    .modal-overlay.open .modal { transform: translateY(0); }
+    .modal h3 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.4rem; margin-bottom: .4rem; }
+    .modal-plan { font-size: .88rem; color: var(--accent); margin-bottom: 1.5rem; }
+    .form-group { margin-bottom: 1.1rem; }
+    .form-group label { display: block; font-size: .82rem; color: var(--muted); margin-bottom: .4rem; }
+    .form-group input, .form-group select { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: .7rem 1rem; font-family: 'DM Sans', sans-serif; font-size: .92rem; outline: none; transition: border-color .2s; }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+    .modal-actions { display: flex; gap: .8rem; margin-top: 1.5rem; }
+    .modal-close { flex: 1; background: transparent; color: var(--muted); border: 1px solid var(--border); padding: .75rem; border-radius: 10px; cursor: pointer; font-size: .92rem; transition: color .2s; }
+    .modal-close:hover { color: var(--text); }
+    .modal-submit { flex: 2; background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; border: none; padding: .75rem; border-radius: 10px; cursor: pointer; font-size: .95rem; font-weight: 500; }
+    .modal-submit:hover { opacity: .88; }
+    .success-msg { text-align: center; padding: 1rem 0; display: none; flex-direction: column; align-items: center; gap: .8rem; }
+    .success-icon { font-size: 2.5rem; }
+    .success-msg h4 { font-family: 'Syne', sans-serif; font-weight: 800; }
+    .success-msg p { color: var(--muted); font-size: .9rem; }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(22px)} to{opacity:1;transform:translateY(0)} }
+
+    @media(max-width:768px) { 
+      nav ul{display:none} 
+      .cards-grid{grid-template-columns:1fr;max-width:380px;margin:0 auto} 
+      .currency-btn{font-size:.8rem;padding:.38rem .7rem}
+      .live-feed { left: .5rem; bottom: 4rem; }
+      .live-notification { max-width: 240px; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<!-- LIVE PURCHASE FEED -->
+<div class="live-feed" id="liveFeed"></div>
+
+<!-- GEO TOAST -->
+<div class="geo-toast" id="geoToast">
+  <span class="gt-flag" id="geoFlag">🌍</span>
+  <span>Detected <strong id="geoCountry">your location</strong> — showing prices in <strong id="geoCurr">USD</strong></span>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">
+    <svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="#00c6ff" stroke-width="1.5"/><ellipse cx="14" cy="14" rx="13" ry="5.5" stroke="#00c6ff" stroke-width="1.5"/><line x1="14" y1="1" x2="14" y2="27" stroke="#00c6ff" stroke-width="1.5"/></svg>
+    Star<span>Net</span>
+  </div>
+  <ul>
+    <li><a href="#plans">Plans</a></li>
+    <li><a href="#how">How it Works</a></li>
+    <li><a href="#plans">Coverage</a></li>
+    <li><a href="#plans">Support</a></li>
+  </ul>
+  <div class="nav-right">
+    <div class="currency-wrap">
+      <button class="currency-btn" id="currBtn" onclick="toggleDD()">
+        <span id="btnFlag">🌐</span>
+        <span id="btnCode">USD</span>
+        <span class="c-arrow">▼</span>
+      </button>
+      <div class="currency-dropdown" id="currDD"></div>
+    </div>
+    <button class="nav-cta" onclick="openModal('Enterprise',4)">Get Started</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">🛰 Powered by Starlink Satellite Network</div>
+  <h1>Internet from <em>Orbit.</em><br/>Speed beyond limits.</h1>
+  <p class="hero-sub">Choose your perfect Starlink data bundle — blazing fast satellite broadband delivered anywhere on Earth. Pay securely with Kora Pay.</p>
+  <div class="hero-actions">
+    <button class="btn-primary" onclick="document.getElementById('plans').scrollIntoView({behavior:'smooth'})">View Bundles</button>
+    <button class="btn-outline">See Coverage Map</button>
+  </div>
+</section>
+
+<!-- LIVE COUNTER -->
+<div class="live-counter">
+  <div class="counter-pill">
+    <span class="counter-dot"></span>
+    <span class="counter-text">🟢 <span class="counter-num" id="liveCount">1,247</span> people browsing now</span>
+  </div>
+</div>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat"><div class="stat-num">220+</div><div class="stat-label">Mbps Avg. Speed</div></div>
+  <div class="stat"><div class="stat-num">99.9%</div><div class="stat-label">Uptime SLA</div></div>
+  <div class="stat"><div class="stat-num">40ms</div><div class="stat-label">Low Latency</div></div>
+  <div class="stat"><div class="stat-num">180+</div><div class="stat-label">Countries Served</div></div>
+</div>
+
+<!-- PLANS -->
+<section class="plans" id="plans">
+  <div class="section-header">
+    <div class="section-tag">Pricing Plans</div>
+    <h2>Select Your Bundle</h2>
+    <p>All plans include 24/7 support, zero setup fees, and instant activation. Pay with Kora Pay!</p>
+    <div class="rate-pill">
+      <span class="rate-dot"></span>
+      Live rate: 1 USD = <strong id="rateDisplay">loading…</strong>
+    </div>
+  </div>
+
+  <div class="cards-grid" id="cardsContainer"></div>
+</section>
+
+<!-- How it Works -->
+<section class="how" id="how">
+  <div class="section-header">
+    <div class="section-tag">Simple Process</div>
+    <h2>How It Works</h2>
+    <p>Get connected in minutes with our streamlined setup process.</p>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <h3>Choose Plan</h3>
+      <p>Select the data bundle that fits your needs from our affordable options.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <h3>Pay with Kora Pay</h3>
+      <p>Secure instant payment via Kora Pay — M-Pesa, card, or bank transfer.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <h3>Enjoy Orbit-Speed</h3>
+      <p>Experience blazing-fast internet from space, anywhere on Earth.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="logo">Star<span>Net</span></div>
+  <nav>
+    <ul>
+      <li><a href="#plans">Privacy</a></li>
+      <li><a href="#plans">Terms</a></li>
+      <li><a href="#plans">Contact</a></li>
+    </ul>
+  </nav>
+  <span>© 2026 StarNet. Not affiliated with SpaceX. | Powered by Kora Pay</span>
+</footer>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div id="modalForm">
+      <h3>Complete Your Order</h3>
+      <p class="modal-plan" id="modalPlanName">Starter Bundle</p>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" placeholder="you@email.com" id="modalEmail"/>
+      </div>
+      <div class="form-group">
+        <label>Phone Number (for M-Pesa)</label>
+        <input type="tel" placeholder="+254 7XX XXX XXX" id="modalPhone"/>
+      </div>
+      <div class="form-group">
+        <label>Payment Method</label>
+        <select id="paymentMethod">
+          <option value="mpesa">🇰🇪 M-Pesa (Kora Pay)</option>
+          <option value="card">💳 Credit / Debit Card (Kora Pay)</option>
+          <option value="bank">🏦 Bank Transfer (Kora Pay)</option>
+          <option value="crypto">₿ Cryptocurrency</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="modal-close" onclick="closeModal()">Cancel</button>
+        <button class="modal-submit" onclick="handleSubmit()">
+          Pay with Kora Pay
+        </button>
+      </div>
+    </div>
+    <div class="success-msg" id="successMsg">
+      <span class="success-icon">✅</span>
+      <h4>Order Confirmed!</h4>
+      <p>Check your phone for M-Pesa prompt or email for activation details.</p>
+      <button class="modal-close" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ STARFIELD BACKGROUND ============
+const canvas = document.getElementById('stars');
+const ctx = canvas.getContext('2d');
+let starsArr = [];
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+
+function createStars() {
+  const stars = [];
+  const count = Math.floor((canvas.width * canvas.height) / 2800);
+  for (let i = 0; i < count; i++) {
+    stars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      radius: Math.random() * 1.4 + 0.3,
+      alpha: Math.random(),
+      twinkleSpeed: Math.random() * 0.015 + 0.003
+    });
+  }
+  return stars;
+}
+
+function drawStars() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  starsArr.forEach(s => {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(180,210,255,${s.alpha})`;
+    ctx.fill();
+    s.alpha += s.twinkleSpeed;
+    if (s.alpha > 1 || s.alpha < 0) {
+      s.twinkleSpeed = -s.twinkleSpeed;
+      s.alpha = Math.max(0, Math.min(1, s.alpha));
+    }
+  });
+  requestAnimationFrame(drawStars);
+}
+
+window.addEventListener('resize', () => { resizeCanvas(); starsArr = createStars(); });
+resizeCanvas(); starsArr = createStars(); drawStars();
+
+// ============ LIVE PURCHASE FEED ============
+const kenyanNames = [
+  'Wanjiku M.', 'Brian O.', 'Amina H.', 'David K.', 'Grace N.', 
+  'Peter M.', 'Faith W.', 'James O.', 'Mercy C.', 'John K.',
+  'Sarah N.', 'Michael O.', 'Jane M.', 'Patrick W.', 'Catherine A.',
+  'Daniel K.', 'Elizabeth M.', 'Samuel N.', 'Ruth W.', 'George O.'
+];
+
+const kenyanLocations = [
+  'Nairobi', 'Mombasa', 'Kisumu', 'Nakuru', 'Eldoret',
+  'Thika', 'Kitale', 'Malindi', 'Nyeri', 'Machakos'
+];
+
+const planNames = ['Starter', 'Pro', 'Ultra', 'Enterprise', 'Unlimited'];
+const planEmojis = ['🌱', '⚡', '🚀', '🏢', '♾️'];
+const timeWords = ['just now', '10s ago', '25s ago', '1m ago', '2m ago', '3m ago'];
+
+function getRandomItem(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function getRandomPrice(planIndex) {
+  const basePrice = [650, 1625, 3575, 7800, 13000];
+  return basePrice[planIndex].toLocaleString();
+}
+
+function createLiveNotification() {
+  const feed = document.getElementById('liveFeed');
+  const name = getRandomItem(kenyanNames);
+  const location = getRandomItem(kenyanLocations);
+  const planIndex = Math.floor(Math.random() * planNames.length);
+  const plan = planNames[planIndex];
+  const emoji = planEmojis[planIndex];
+  const price = getRandomPrice(planIndex);
+  const time = getRandomItem(timeWords);
+  const avatarEmojis = ['👤', '👨‍💼', '👩‍💼', '👨‍💻', '👩‍💻', '🧑‍🚀', '👩‍🚀', '👨‍🎓', '👩‍🎓'];
+  const avatar = getRandomItem(avatarEmojis);
+  
+  const notification = document.createElement('div');
+  notification.className = 'live-notification';
+  notification.innerHTML = `
+    <div class="live-avatar">${avatar}</div>
+    <div class="live-info">
+      <div class="live-name">${name}</div>
+      <div class="live-action">
+        Purchased <span class="live-plan">${emoji} ${plan}</span>
+        <span class="live-check">✓</span>
+      </div>
+      <div class="live-time">${location} · KSh ${price} · ${time}</div>
+    </div>
+  `;
+  
+  feed.appendChild(notification);
+  
+  // Remove after animation completes (5s)
+  setTimeout(() => {
+    if (notification.parentNode) {
+      notification.remove();
+    }
+  }, 5000);
+  
+  // Limit max notifications visible
+  const notifications = feed.querySelectorAll('.live-notification');
+  if (notifications.length > 3) {
+    notifications[0].remove();
+  }
+}
+
+// Show first notification after 2 seconds, then random intervals
+setTimeout(() => {
+  createLiveNotification();
+  
+  // Random notifications every 3-8 seconds
+  setInterval(() => {
+    createLiveNotification();
+  }, Math.floor(Math.random() * 5000) + 3000);
+}, 2000);
+
+// ============ LIVE COUNTER ============
+function updateLiveCounter() {
+  const counter = document.getElementById('liveCount');
+  const base = 1200;
+  const fluctuation = Math.floor(Math.random() * 100) - 30;
+  const count = base + fluctuation;
+  counter.textContent = count.toLocaleString();
+}
+
+setInterval(updateLiveCounter, 3000);
+updateLiveCounter();
+
+// ============ CURRENCY & COUNTRY DATA ============
+const countryCurrencyMap = {
+  'US': 'USD', 'GB': 'GBP', 'DE': 'EUR', 'FR': 'EUR', 'IT': 'EUR', 
+  'ES': 'EUR', 'NL': 'EUR', 'BE': 'EUR', 'AT': 'EUR', 'IE': 'EUR',
+  'PT': 'EUR', 'GR': 'EUR', 'FI': 'EUR', 'LU': 'EUR', 'SK': 'EUR',
+  'SI': 'EUR', 'CY': 'EUR', 'MT': 'EUR', 'EE': 'EUR', 'LV': 'EUR',
+  'LT': 'EUR', 'JP': 'JPY', 'CN': 'CNY', 'IN': 'INR', 'BR': 'BRL',
+  'AU': 'AUD', 'CA': 'CAD', 'KE': 'KES', 'NG': 'NGN', 'ZA': 'ZAR',
+  'MX': 'MXN', 'KR': 'KRW', 'RU': 'RUB', 'SA': 'SAR', 'AE': 'AED',
+  'SG': 'SGD', 'HK': 'HKD', 'TW': 'TWD', 'TH': 'THB', 'MY': 'MYR',
+  'ID': 'IDR', 'PH': 'PHP', 'VN': 'VND', 'EG': 'EGP', 'AR': 'ARS',
+  'CL': 'CLP', 'CO': 'COP', 'PE': 'PEN', 'NZ': 'NZD', 'CH': 'CHF',
+  'SE': 'SEK', 'NO': 'NOK', 'DK': 'DKK', 'PL': 'PLN', 'TR': 'TRY',
+  'IL': 'ILS', 'CZ': 'CZK', 'HU': 'HUF', 'RO': 'RON', 'BG': 'BGN',
+  'TZ': 'TZS', 'UG': 'UGX', 'RW': 'RWF', 'GH': 'GHS', 'ET': 'ETB'
+};
+
+const exchangeRates = {
+  USD: { rate: 1, sym: '$', name: 'US Dollar', flag: '🇺🇸' },
+  EUR: { rate: 0.92, sym: '€', name: 'Euro', flag: '🇪🇺' },
+  GBP: { rate: 0.78, sym: '£', name: 'British Pound', flag: '🇬🇧' },
+  JPY: { rate: 149.5, sym: '¥', name: 'Japanese Yen', flag: '🇯🇵' },
+  CNY: { rate: 7.24, sym: '¥', name: 'Chinese Yuan', flag: '🇨🇳' },
+  INR: { rate: 83.12, sym: '₹', name: 'Indian Rupee', flag: '🇮🇳' },
+  BRL: { rate: 4.97, sym: 'R$', name: 'Brazilian Real', flag: '🇧🇷' },
+  AUD: { rate: 1.53, sym: 'A$', name: 'Australian Dollar', flag: '🇦🇺' },
+  CAD: { rate: 1.36, sym: 'C$', name: 'Canadian Dollar', flag: '🇨🇦' },
+  KES: { rate: 145.5, sym: 'KSh', name: 'Kenyan Shilling', flag: '🇰🇪' },
+  NGN: { rate: 1568, sym: '₦', name: 'Nigerian Naira', flag: '🇳🇬' },
+  ZAR: { rate: 18.23, sym: 'R', name: 'South African Rand', flag: '🇿🇦' },
+  MXN: { rate: 16.78, sym: 'Mex$', name: 'Mexican Peso', flag: '🇲🇽' },
+  KRW: { rate: 1324, sym: '₩', name: 'South Korean Won', flag: '🇰🇷' },
+  AED: { rate: 3.67, sym: 'د.إ', name: 'UAE Dirham', flag: '🇦🇪' },
+  SAR: { rate: 3.75, sym: '﷼', name: 'Saudi Riyal', flag: '🇸🇦' },
+  SGD: { rate: 1.34, sym: 'S$', name: 'Singapore Dollar', flag: '🇸🇬' },
+  THB: { rate: 35.62, sym: '฿', name: 'Thai Baht', flag: '🇹🇭' },
+  MYR: { rate: 4.72, sym: 'RM', name: 'Malaysian Ringgit', flag: '🇲🇾' },
+  PHP: { rate: 55.87, sym: '₱', name: 'Philippine Peso', flag: '🇵🇭' },
+  TZS: { rate: 2540, sym: 'TSh', name: 'Tanzanian Shilling', flag: '🇹🇿' },
+  UGX: { rate: 3780, sym: 'USh', name: 'Ugandan Shilling', flag: '🇺🇬' }
+};
+
+let currentCurrency = 'USD';
+let userCountryData = null;
+
+// ============ GEO DETECTION ============
+async function detectUserCountry() {
+  const geoServices = [
+    {
+      name: 'ipapi.co',
+      url: 'https://ipapi.co/json/',
+      parser: (data) => ({
+        countryCode: data.country_code,
+        countryName: data.country_name,
+        currency: data.currency,
+        latitude: data.latitude,
+        longitude: data.longitude
+      })
+    },
+    {
+      name: 'ip-api.com',
+      url: 'http://ip-api.com/json/?fields=countryCode,country,currency,lat,lon',
+      parser: (data) => ({
+        countryCode: data.countryCode,
+        countryName: data.country,
+        currency: countryCurrencyMap[data.countryCode] || 'USD',
+        latitude: data.lat,
+        longitude: data.lon
+      })
+    }
+  ];
+
+  for (const service of geoServices) {
+    try {
+      const response = await fetch(service.url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (data.error || data.status === 'fail') throw new Error(data.reason || 'Service error');
+      const result = service.parser(data);
+      if (!result.countryCode) throw new Error('No country code');
+      return result;
+    } catch (error) {
+      continue;
+    }
+  }
+  return null;
+}
+
+function getFlagEmoji(countryCode) {
+  if (!countryCode || countryCode.length !== 2) return '🌐';
+  const codePoints = countryCode.toUpperCase().split('').map(char => 127397 + char.charCodeAt(0));
+  return String.fromCodePoint(...codePoints);
+}
+
+// ============ PRICING ============
+const starterPriceUSD = 650 / 145.5;
+const priceMultiplier = [1, 2.5, 5.5, 12, 20];
+const basePricesUSD = priceMultiplier.map(m => Math.round(starterPriceUSD * m * 100) / 100);
+const basePricesKES = [650, 1625, 3575, 7800, 13000];
+
+function convertPrice(usdPrice) {
+  const rate = exchangeRates[currentCurrency]?.rate || 1;
+  const converted = usdPrice * rate;
+  return Math.round(converted / 50) * 50;
+}
+
+function formatPrice(price, currency) {
+  if (['JPY','KRW','INR','NGN','KES','TZS','UGX'].includes(currency)) return Math.round(price).toLocaleString();
+  return price % 1 === 0 ? price.toString() : price.toFixed(2);
+}
+
+function getCurrencySymbol(currency) { return exchangeRates[currency]?.sym || '$'; }
+
+// ============ RENDER PLANS ============
+const plansData = [
+  { name:'Starter', icon:'🌱', data:'50', validity:'30 days', features:['50 GB priority data','Standard speeds (50-100 Mbps)','1 device included','Email support'], dimFeatures:['Streaming HD','Business SLA'], speedPercent:45, badge:null, btnClass:'btn-out', btnText:'Choose Starter', pi:0, ksh:650 },
+  { name:'Pro', icon:'⚡', data:'150', validity:'30 days', features:['150 GB priority data','Fast speeds (150-250 Mbps)','5 devices included','Priority support','Streaming HD'], dimFeatures:['Business SLA'], speedPercent:70, badge:'popular', btnClass:'btn-kora', btnText:'💚 Choose Pro', pi:1, ksh:1625 },
+  { name:'Ultra', icon:'🚀', data:'500', validity:'30 days', features:['500 GB priority data','Ultra speeds (250-350 Mbps)','Unlimited devices','Priority 24/7 support','Streaming 4K','Business SLA'], dimFeatures:[], speedPercent:90, badge:null, btnClass:'btn-purple', btnText:'Choose Ultra', pi:2, ksh:3575 },
+  { name:'Enterprise', icon:'🏢', data:'2', dataUnit:'TB', validity:'30 days', features:['2 TB priority data','Max speeds (350+ Mbps)','Unlimited devices','Dedicated support','Streaming 4K/8K','Business SLA','Custom routing'], dimFeatures:[], speedPercent:100, badge:null, btnClass:'btn-prim', btnText:'Choose Enterprise', pi:3, ksh:7800 },
+  { name:'Unlimited', icon:'♾️', data:'∞', validity:'30 days', features:['Truly unlimited data','Max speeds (350+ Mbps)','Unlimited devices','White-glove support','Everything included','Global coverage'], dimFeatures:[], speedPercent:100, badge:'best-value', btnClass:'btn-gold', btnText:'Go Unlimited', pi:4, ksh:13000 }
+];
+
+// Track recent buyers per plan
+const recentBuyers = {};
+
+function renderPlans() {
+  const container = document.getElementById('cardsContainer');
+  const sym = getCurrencySymbol(currentCurrency);
+  
+  container.innerHTML = plansData.map((plan, i) => {
+    const price = convertPrice(basePricesUSD[plan.pi]);
+    const fp = formatPrice(price, currentCurrency);
+    const unit = plan.dataUnit || 'GB';
+    
+    const badge = plan.badge === 'popular' ? '<div class="popular-badge">Most Popular</div>' : 
+                  plan.badge === 'best-value' ? '<div class="best-value-badge">Best Value</div>' : '';
+    const sale = plan.pi === 0 ? '<div class="sale-badge">⭐ Value</div>' : '';
+    
+    const features = plan.features.map(f => 
+      `<li><span class="chk"><svg viewBox="0 0 24 24"><polyline points="4 12 9 17 20 6"/></svg></span>${f}</li>`
+    ).join('');
+    
+    const dimFeatures = (plan.dimFeatures || []).map(f => 
+      `<li class="dim"><span class="chk"><svg viewBox="0 0 24 24"><polyline points="4 12 9 17 20 6"/></svg></span>${f}</li>`
+    ).join('');
+    
+    const kshShow = currentCurrency !== 'KES' ? `<div class="price-ksh">≈ KSh ${plan.ksh.toLocaleString()}</div>` : `<div class="price-ksh">KSh ${plan.ksh.toLocaleString()}</div>`;
+    
+    // Recent buyer indicator
+    const recentBuyerHTML = recentBuyers[plan.pi] ? 
+      `<div class="recent-buyer">🟢 ${recentBuyers[plan.pi]} just purchased</div>` : '';
+    
+    return `
+      <div class="card ${plan.badge==='popular'?'popular':''}" style="--accent-glow:rgba(0,198,255,0.09)">
+        ${badge}${sale}
+        <div class="plan-icon">${plan.icon}</div>
+        <div><div class="plan-name">${plan.name}</div><div class="plan-validity">${plan.validity}</div></div>
+        <div class="plan-data">${plan.data}<span> ${unit}</span></div>
+        <div class="speed-wrap"><div class="speed-lbl"><span>Speed tier</span><span>${plan.speedPercent}%</span></div><div class="speed-bar"><div class="speed-fill" style="width:${plan.speedPercent}%"></div></div></div>
+        <hr class="divider"/>
+        <div class="plan-price"><span class="price-sym">${sym}</span><span class="price-val" id="price-${i}">${fp}</span><span class="price-per">/month</span></div>
+        ${kshShow}
+        <div class="price-note">${currentCurrency==='KES'?'KSh '+plan.ksh.toLocaleString():'≈ KSh '+plan.ksh.toLocaleString()}</div>
+        ${recentBuyerHTML}
+        <ul class="features">${features}${dimFeatures}</ul>
+        <button class="card-btn ${plan.btnClass}" onclick="openModal('${plan.name}',${plan.pi})">${plan.btnText}</button>
+      </div>`;
+  }).join('');
+  
+  // Add recent buyer data to some cards randomly
+  updateRecentBuyers();
+}
+
+function updateRecentBuyers() {
+  const names = ['John K.', 'Mary W.', 'Peter N.', 'Grace M.', 'Brian O.'];
+  // Randomly assign recent buyers to 2-3 plans
+  const plansToUpdate = new Set();
+  while(plansToUpdate.size < 3) {
+    plansToUpdate.add(Math.floor(Math.random() * 5));
+  }
+  plansToUpdate.forEach(pi => {
+    recentBuyers[pi] = getRandomItem(names);
+  });
+}
+
+function updateAllPrices() {
+  document.querySelectorAll('.price-val').forEach((el, i) => {
+    const p = convertPrice(basePricesUSD[i]);
+    const np = formatPrice(p, currentCurrency);
+    el.classList.add('flip');
+    el.textContent = np;
+    setTimeout(() => el.classList.remove('flip'), 300);
+  });
+  document.querySelectorAll('.price-sym').forEach(el => el.textContent = getCurrencySymbol(currentCurrency));
+}
+
+// ============ UI UPDATES ============
+function updateCurrencyUI(currency, countryName = null, flag = null) {
+  currentCurrency = currency;
+  document.getElementById('btnFlag').textContent = flag || exchangeRates[currency]?.flag || '🌐';
+  document.getElementById('btnCode').textContent = currency;
+  const rate = exchangeRates[currency]?.rate || 1;
+  document.getElementById('rateDisplay').textContent = currency==='KES' ? 'KSh 145.50' : `${rate.toFixed(2)} ${currency}`;
+  renderDropdown();
+  updateAllPrices();
+  renderPlans();
+  if (countryName) {
+    document.getElementById('geoFlag').textContent = flag || getFlagEmoji(userCountryData?.countryCode);
+    document.getElementById('geoCountry').textContent = countryName;
+    document.getElementById('geoCurr').textContent = currency;
+    document.getElementById('geoToast').classList.add('show');
+    setTimeout(() => document.getElementById('geoToast').classList.remove('show'), 6000);
+  }
+  localStorage.setItem('starnet_currency', currency);
+  if (countryName) localStorage.setItem('starnet_country', countryName);
+}
+
+function showGeoToast(countryName, currency, flag) {
+  document.getElementById('geoFlag').textContent = flag || '🌐';
+  document.getElementById('geoCountry').textContent = countryName;
+  document.getElementById('geoCurr').textContent = currency;
+  document.getElementById('geoToast').classList.add('show');
+  setTimeout(() => document.getElementById('geoToast').classList.remove('show'), 6000);
+}
+
+function renderDropdown() {
+  const dd = document.getElementById('currDD');
+  const african = ['KES','NGN','ZAR','TZS','UGX'];
+  const popular = ['USD','EUR','GBP'];
+  const others = Object.keys(exchangeRates).filter(c => !african.includes(c) && !popular.includes(c));
+  const opt = c => `<div class="cd-option ${c===currentCurrency?'active':''}" onclick="selectCurrency('${c}')"><span class="cd-flag">${exchangeRates[c].flag}</span><span class="cd-code">${c}</span><span class="cd-name">${exchangeRates[c].name}</span>${c===currentCurrency?'<span class="cd-check">✓</span>':''}</div>`;
+  dd.innerHTML = `<div class="cd-header">🌍 Africa</div>${african.map(opt).join('')}<div class="cd-header">Popular</div>${popular.map(opt).join('')}<div class="cd-header">Others</div>${others.map(opt).join('')}`;
+}
+
+function toggleDD() {
+  document.getElementById('currDD').classList.toggle('open');
+  document.getElementById('currBtn').classList.toggle('open');
+}
+
+function selectCurrency(c) { 
+  updateCurrencyUI(c); 
+  document.getElementById('currDD').classList.remove('open'); 
+  document.getElementById('currBtn').classList.remove('open'); 
+}
+
+document.addEventListener('click', e => { 
+  if (!e.target.closest('.currency-wrap')) { 
+    document.getElementById('currDD').classList.remove('open'); 
+    document.getElementById('currBtn').classList.remove('open'); 
+  }
+});
+
+// ============ MODAL ============
+function openModal(name, pi) {
+  const sym = getCurrencySymbol(currentCurrency);
+  const price = convertPrice(basePricesUSD[pi]);
+  const fp = formatPrice(price, currentCurrency);
+  document.getElementById('modalPlanName').innerHTML = `${name} — ${sym}${fp} ${currentCurrency}/mo<br><small style="color:#22c55e;">≈ KSh ${basePricesKES[pi].toLocaleString()}</small>`;
+  document.getElementById('modalForm').style.display = 'block';
+  document.getElementById('successMsg').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('open');
+  if (currentCurrency === 'KES') document.getElementById('paymentMethod').value = 'mpesa';
+  
+  // Add to recent buyers when modal opens
+  recentBuyers[pi] = getRandomItem(['Brian O.', 'Faith W.', 'Daniel M.', 'Sarah K.', 'James N.']);
+  renderPlans();
+}
+
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+
+function handleSubmit() {
+  const email = document.getElementById('modalEmail').value;
+  const phone = document.getElementById('modalPhone').value;
+  const pm = document.getElementById('paymentMethod').value;
+  if (!email.includes('@')) return alert('Enter valid email');
+  
+  document.getElementById('modalForm').style.display = 'none';
+  const sm = document.getElementById('successMsg');
+  sm.innerHTML = pm === 'mpesa' ? 
+    `<span class="success-icon">📱</span><h4>M-Pesa Prompt Sent!</h4><p>Check ${phone||'your phone'} for STK push.</p><p style="font-size:.8rem;color:var(--muted)">Powered by Kora Pay 🔒</p><button class="modal-close" onclick="closeModal()">Close</button>` :
+    `<span class="success-icon">✅</span><h4>Payment OK!</h4><p>Check email for details.</p><button class="modal-close" onclick="closeModal()">Close</button>`;
+  sm.style.display = 'flex';
+  
+  // Trigger a live notification
+  setTimeout(() => createLiveNotification(), 500);
+  
+  setTimeout(closeModal, 5000);
+}
+
+document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+// ============ INITIALIZATION ============
+async function init() {
+  renderDropdown();
+  updateRecentBuyers();
+  renderPlans();
+  
+  const sc = localStorage.getItem('starnet_currency');
+  const sn = localStorage.getItem('starnet_country');
+  if (sc && exchangeRates[sc]) updateCurrencyUI(sc, sn, exchangeRates[sc]?.flag);
+  
+  const geo = await detectUserCountry();
+  if (geo && exchangeRates[geo.currency]) {
+    userCountryData = geo;
+    updateCurrencyUI(geo.currency, geo.countryName, getFlagEmoji(geo.countryCode));
+  } else if (!sc) updateCurrencyUI('KES', 'Kenya', '🇰🇪');
+  
+  // Refresh recent buyers periodically
+  setInterval(() => {
+    updateRecentBuyers();
+    renderPlans();
+  }, 15000);
+}
+
+init().catch(() => updateCurrencyUI('KES', 'Kenya', '🇰🇪'));
+</script>
+
+</body>
+</html>
